@@ -97,7 +97,7 @@ No build step — plain HTML/CSS/JS served by Python.
 
 ```powershell
 uv run pytest              # 27 server integration tests
-node --test tests/         # 13 search-engine tests (needs Node ≥ 20)
+node --test tests/search.test.mjs   # 13 search-engine tests (needs Node ≥ 20)
 ```
 
 ## Project layout

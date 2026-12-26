@@ -38,7 +38,8 @@ jobs:
       - name: Tests
         run: |
           python -m pytest -q
-          node --test tests/
+          # explicit file: node --test on a bare directory behaves differently across majors
+          node --test tests/search.test.mjs
 
       - name: Release
         run: |
