@@ -4,10 +4,13 @@
 
 ### Shared element transitions (overview ⇄ fullscreen)
 
-- [ ] Native View Transitions API: card thumbnail morphs into the overlay image and back
-- [ ] Videos keep the fade (browser doesn't snapshot media reliably) — graceful fallback
-- [ ] Graceful degradation when `startViewTransition` is unavailable
-- [ ] Verify in Chrome, changelog 1.2.0
+- [x] Native View Transitions API: card thumbnail morphs into the overlay image and back
+- [x] Fixed duplicate-name abort: original thumbnail hidden mid-morph (one named element
+      per snapshot), restored after `finished` — verified in Chrome, zero console errors
+- [x] Videos/audio keep the fade (browsers don't snapshot media); verified inline play +
+      fullscreen takeover + one-at-a-time pause still intact
+- [x] Graceful degradation: no `startViewTransition` or `prefers-reduced-motion` → plain render
+- [x] 340ms eased morph (`cubic-bezier(.25,.9,.3,1)`); changelog 1.2.0, version bumped
 
 ### Bugfix: media 404s on drive-root scans
 

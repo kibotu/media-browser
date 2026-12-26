@@ -16,8 +16,9 @@ Built for smart IT friends: one Python file, zero build step, runs anywhere with
   format (jpg, mp4, …) and folder, all with live counts
 - **Sort** — name, size, date, type
 - **Playback, one at a time** — click a video/audio card to play it inline; hit ⛶ for
-  fullscreen. Starting something new automatically pauses whatever was playing. Arrow
-  keys page through results in the overlay.
+  fullscreen. Starting something new automatically pauses whatever was playing. Images
+  open with a shared-element transition (thumbnail morphs into the fullscreen view);
+  arrow keys page through results in the overlay.
 - **Details drawer** — click ⓘ on any card: size, modified date, image dimensions, full
   path, copy-to-clipboard, open in Explorer
 - **Dark & light theme**, persisted across sessions

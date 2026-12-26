@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.2.0] - 2026-12-26
+
+### Added
+- Shared element transitions between overview and fullscreen (native View Transitions
+  API): the card thumbnail morphs into the overlay image and back on close, eased at
+  340ms for a liquid feel. Original thumbnail is hidden mid-morph so snapshot names
+  stay unique; both directions verified in Chrome with zero errors.
+- Graceful degradation: videos/audio keep the existing fade (browsers don't snapshot
+  media reliably), and everything falls back to plain rendering where
+  `document.startViewTransition` is missing or `prefers-reduced-motion` is set.
+
 ## [1.1.2] - 2026-12-26
 
 ### Fixed

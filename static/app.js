@@ -157,6 +157,10 @@ function shortDir(d) {
 
 // ---------- one-at-a-time media ----------
 
+const VT_NAME = 'media-shared';
+const hasVT = () => typeof document.startViewTransition === 'function' &&
+  !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function stopAllMedia() {
   if (S.activeMedia) { try { S.activeMedia.pause(); } catch {} S.activeMedia = null; }
   document.querySelectorAll('.card.playing').forEach(c => c.classList.remove('playing'));
@@ -196,32 +200,80 @@ function playInline(f, i) {
 function openOverlay(i) {
   stopAllMedia();
   const f = S.filtered[i];
+  const wasHidden = overlay.hidden;
   S.overlayIdx = i;
   ovTitle.textContent = `${f.name}  ·  ${fmtSize(f.size)}`;
   ovCount.textContent = `${i + 1} / ${S.filtered.length}`;
-  if (f.kind === 'image') {
-    ovMedia.innerHTML = `<img src="${mediaUrl(f)}" alt="${esc(f.name)}">`;
-  } else if (f.kind === 'video') {
-    const v = document.createElement('video');
-    v.src = mediaUrl(f); v.controls = true; v.autoplay = true;
-    ovMedia.appendChild(v);
-    S.activeMedia = v;
-  } else if (f.kind === 'audio') {
-    const a = document.createElement('audio');
-    a.src = mediaUrl(f); a.controls = true; a.autoplay = true;
-    ovMedia.appendChild(a);
-    S.activeMedia = a;
+
+  const thumbImg = f.kind === 'image' ? feed.querySelector(`.card[data-i="${i}"] .thumb img`) : null;
+  // shared-element morph only when coming from the overview and the source card is on screen
+  const morph = f.kind === 'image' && thumbImg && wasHidden && hasVT();
+
+  const build = () => {
+    if (f.kind === 'image') {
+      ovMedia.innerHTML = `<img src="${mediaUrl(f)}" alt="${esc(f.name)}">`;
+    } else if (f.kind === 'video') {
+      const v = document.createElement('video');
+      v.src = mediaUrl(f); v.controls = true; v.autoplay = true;
+      ovMedia.appendChild(v);
+      S.activeMedia = v;
+    } else if (f.kind === 'audio') {
+      const a = document.createElement('audio');
+      a.src = mediaUrl(f); a.controls = true; a.autoplay = true;
+      ovMedia.appendChild(a);
+      S.activeMedia = a;
+    } else {
+      ovMedia.innerHTML = `<div class="ph" style="font-size:3rem">📄</div>`;
+    }
+    overlay.hidden = false;
+  };
+
+  if (morph) {
+    thumbImg.style.viewTransitionName = VT_NAME;
+    const t = document.startViewTransition(() => {
+      // hide the original so the new snapshot has exactly one element with the name
+      thumbImg.style.display = 'none';
+      build();
+      const img = ovMedia.querySelector('img');
+      if (img) img.style.viewTransitionName = VT_NAME;
+    });
+    const restore = () => {
+      thumbImg.style.display = '';
+      thumbImg.style.viewTransitionName = '';
+      const img = ovMedia.querySelector('img');
+      if (img) img.style.viewTransitionName = '';
+    };
+    t.finished.then(restore, restore);
   } else {
-    ovMedia.innerHTML = `<div class="ph" style="font-size:3rem">📄</div>`;
+    build();
   }
-  overlay.hidden = false;
 }
 
 function closeOverlay() {
-  overlay.hidden = true;
-  ovMedia.innerHTML = '';
-  S.activeMedia = null;
-  document.querySelectorAll('.card.playing').forEach(c => c.classList.remove('playing'));
+  const f = S.filtered[S.overlayIdx];
+  const ovImg = ovMedia.querySelector('img');
+  const thumbImg = f && f.kind === 'image' ? feed.querySelector(`.card[data-i="${S.overlayIdx}"] .thumb img`) : null;
+  const morph = ovImg && thumbImg && hasVT();
+
+  const teardown = () => {
+    overlay.hidden = true;
+    ovMedia.innerHTML = '';
+    S.activeMedia = null;
+    document.querySelectorAll('.card.playing').forEach(c => c.classList.remove('playing'));
+  };
+
+  if (morph) {
+    ovImg.style.viewTransitionName = VT_NAME;
+    const t = document.startViewTransition(() => {
+      teardown();
+      thumbImg.style.viewTransitionName = VT_NAME;
+    });
+    t.finished.then(() => {
+      thumbImg.style.viewTransitionName = '';
+    }).catch(() => {});
+  } else {
+    teardown();
+  }
 }
 
 function ovNav(step) {
