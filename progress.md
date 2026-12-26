@@ -1,5 +1,29 @@
 # Progress
 
+## 2026-12-26 — Search engine + virtualized feed (1.4.0)
+
+Online research first (fzf matching wiki, Immich/PhotoPrism virtualization,
+Google Drive filter chips, web.dev lazy media, lightbox a11y guides), then:
+
+- [x] `static/search.js` — pure fzf-lite scorer (boundary/camel/consecutive/
+      first-char bonuses, gap penalty), tiering (prefix > suffix > exact > fuzzy),
+      name > dir weighting (× 0.4), query syntax `' ^ $ ! |` + `in:` `type:` `ext:`
+      scopes; 13 behavior tests (`node --test tests/`), 100k files score in ~60 ms
+- [x] Folder scoping: subtree match at any depth, segment-boundary safe
+      (`in:photos` matches `D:\a\photos`, never `photoshop`) — found via browser test
+- [x] Virtualized feed: recycled cell pool + probe card measuring real row height;
+      509 files → 77 DOM cells, scroll tracks the window (verified file 242 at mid-feed)
+- [x] IntersectionObserver video gating (150 px margin); images load with the cell
+- [x] Folder tree sidebar (collapse/expand, subtree counts, sig-guarded re-render)
+- [x] Active-filter chips with clear-all
+- [x] Lightbox: scroll lock, focus-in/trap/restore, wrap-around nav, click-to-zoom
+- [x] a11y: overlay `role=dialog` + aria-modal, labelled fields — Chrome DevTools
+      reports zero issues
+- [x] Browser-verified in Chrome: fuzzy/negation/OR/prefix/scope searches, tree
+      expand → chip → clear, overlay zoom + Esc restore, list-view geometry, drawer
+- [x] Tests: 27 pytest (incl. `/search.js` served), 13 node — all pass
+- [x] README, CHANGELOG 1.4.0, version bumped
+
 ## 2026-12-26 — Overhaul media browser
 
 ### Vector graphic (SVG) support

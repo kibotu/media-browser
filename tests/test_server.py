@@ -226,6 +226,12 @@ def test_index_page_served(media):
     assert b'Media Browser' in r.read()
 
 
+def test_search_js_served(media):
+    r = get(media['url'], '/search.js')
+    assert r.status == 200
+    assert b'fuzzyScore' in r.read()
+
+
 def test_media_kind_mapping():
     assert ms.media_kind('.jpg') == 'image'
     assert ms.media_kind('.mkv') == 'video'

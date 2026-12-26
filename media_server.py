@@ -323,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
         if route in ('/', '/index.html'):
             self.send_static('index.html', 'text/html; charset=utf-8')
             return
-        if route in ('/app.js', '/style.css'):
+        if route in ('/app.js', '/style.css', '/search.js'):
             ctype = 'text/javascript; charset=utf-8' if route.endswith('.js') else 'text/css; charset=utf-8'
             self.send_static(route[1:], ctype)
             return

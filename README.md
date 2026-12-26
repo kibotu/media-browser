@@ -11,16 +11,23 @@ Built for smart IT friends: one Python file, zero build step — Windows only, r
 - **Multi-drive scan** — defaults to all fixed drives, or pick roots: `--root D:\ E:\`
 - **Background indexing** — open the page immediately, results stream in with live progress
 - **Views** — list view or grid in three preview sizes (S / M / L); images get fast
-  server-side thumbnails (Pillow, LRU-cached), videos show their real first frame
-- **Search & filter** — search names and paths, filter by media kind (image/video/audio),
-  format (jpg, mp4, …) and folder, all with live counts
-- **Sort** — name, size, date, type
+  server-side thumbnails (Pillow, LRU-cached), videos show their real first frame.
+  The feed is virtualized — only the cells near your viewport exist in the DOM,
+  so 100k files scroll as smoothly as 100
+- **Search** — fuzzy, fzf-style ranking (`brnbw` finds `brownie.jpg`), with
+  `'exact`, `^prefix`, `word$`, `!exclude`, `a|b` and scopes `in:folder`,
+  `type:video`, `ext:mp4`; filter by media kind, format and folder subtree,
+  shown as removable chips with live counts
+- **Sort** — name, size, date, type; with a query active, ranking wins over sort
 - **Playback, one at a time** — click a video/audio card to play it inline; hit ⛶ for
   fullscreen. Starting something new automatically pauses whatever was playing. Images
   open with a shared-element transition (thumbnail morphs into the fullscreen view);
-  arrow keys page through results in the overlay.
+  arrow keys page through results in the overlay (wrapping at the ends). The overlay
+  locks scroll, traps focus inside itself and restores it on close; images zoom on click.
 - **Details drawer** — click ⓘ on any card: size, modified date, image dimensions, full
   path, copy-to-clipboard, open in Explorer
+- **Folder tree** — collapsible sidebar tree with per-folder counts; click to scope
+  the feed to that subtree
 - **Vector graphics** — SVGs render natively (browser as rasterizer) in cards and
   fullscreen, with intrinsic dimensions in the details drawer
 - **Dark & light theme**, persisted across sessions
@@ -32,8 +39,9 @@ Built for smart IT friends: one Python file, zero build step — Windows only, r
 - **Idempotent startup** — re-running just works: same config reuses the running instance,
   different `--root` starts a second server, a busy port moves to the next free one —
   never a crash
-- **Tested** — 26 integration tests covering scanning, serving, ranges, thumbnails,
-  metadata, the traversal guard, the local-request guard and startup idempotency
+- **Tested** — 27 server integration tests (scanning, serving, ranges, thumbnails,
+  metadata, traversal + local-request guards, startup idempotency) and 13
+  search-engine tests (ranking, syntax, scopes, 100k-file scale)
 
 ## Get started
 
@@ -59,24 +67,29 @@ progress and fills in as files are found. `Ctrl+C` stops the server.
 **Tips**
 
 - `/` jumps to the search box.
+- Search syntax: `brn` fuzzy · `'brn` exact · `^brn` prefix · `brn$` suffix ·
+  `!temp` exclude · `jpg | png` either · `in:photos` folder scope ·
+  `type:video` / `ext:mp4` kind and format scopes.
 - Click 📁 on a card to open its folder in Explorer.
 - Image dimensions show up in the details drawer (ⓘ), fetched on demand.
 - Videos preview inline on click; the ⛶ button opens fullscreen.
+- In the overlay: ←/→ page (wrapping), click an image to zoom, Esc closes.
 
 ## Build / test
 
 No build step — plain HTML/CSS/JS served by Python.
 
 ```powershell
-uv run pytest        # 26 integration tests
+uv run pytest              # 27 server integration tests
+node --test tests/         # 13 search-engine tests (needs Node ≥ 20)
 ```
 
 ## Project layout
 
 ```
 media_server.py      # the whole server: scan, API, static file serving
-static/              # index.html, style.css, app.js — the UI
-tests/               # integration tests (real server, real files)
+static/              # index.html, style.css, search.js, app.js — the UI
+tests/               # server integration tests + search-engine tests
 CHANGELOG.md         # Keep a Changelog format
 progress.md          # work log
 ```

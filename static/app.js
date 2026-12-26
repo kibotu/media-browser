@@ -8,16 +8,20 @@ const S = {
   scanning: true,
   kind: 'all', ext: 'all', folder: null,
   q: '', sort: 'name', view: 'grid-m',
-  shown: 0,           // how many results are in the DOM (batch rendering)
   filtered: [],
   drawerFile: null,
   overlayIdx: -1,
   activeMedia: null,  // the one media element currently playing, anywhere
+  playingCell: null,  // the card cell hosting it (pool-recycled, so tracked by ref)
+  playingFile: null,
 };
 
-const BATCH = 120;
+// virtualizer: only the cells near the viewport exist in the DOM
+const V = { cols: 1, cellW: 0, rowH: 0, gap: 10, cells: [] };
+const OVERSCAN_ROWS = 1.5;
+
 const $ = id => document.getElementById(id);
-const feed = $('feed'), status = $('status'), search = $('search');
+const feed = $('feed'), status = $('status'), search = $('search'), chipsEl = $('chips');
 const extFilter = $('extFilter'), sortSel = $('sortSel'), viewSel = $('viewSel');
 const folderList = $('folderList'), stats = $('stats');
 const overlay = $('overlay'), ovMedia = $('ovMedia'), ovTitle = $('ovTitle'), ovCount = $('ovCount');
@@ -45,6 +49,7 @@ async function poll() {
   if (d.files.length) {
     S.files.push(...d.files);
     S.cursor += d.files.length;
+    layout();
     render();
     refreshSidebar();
   }
@@ -53,100 +58,316 @@ async function poll() {
     ? `<div class="progress"><div class="bar"></div></div><span>Scanning… ${d.total.toLocaleString()} files · ${d.dirs.toLocaleString()} folders · ${d.elapsed}s</span>`
     : `<span>${S.files.length.toLocaleString()} files indexed in ${d.elapsed}s</span>`;
   if (S.scanning) setTimeout(poll, 2000);
-  else refreshSidebar();
+  else { refreshSidebar(); renderChips(); }
 }
 
-// ---------- filtering ----------
+// ---------- filtering + ranking (search.js) ----------
 
 function compute() {
-  const q = S.q.toLowerCase();
-  const out = S.files.filter(f =>
-    (S.kind === 'all' || f.kind === S.kind) &&
-    (S.ext === 'all' || f.ext === S.ext) &&
-    (S.folder === null || f.dir === S.folder) &&
-    (!q || f.name.toLowerCase().includes(q) || f.dir.toLowerCase().includes(q))
-  );
-  const dir = S.sort.startsWith('-') ? -1 : 1;
-  const key = S.sort.replace('-', '');
-  out.sort((a, b) => {
-    if (key === 'name') return dir * a.name.localeCompare(b.name);
-    if (key === 'kind') return dir * (a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
-    return dir * ((a[key] - b[key]) || a.name.localeCompare(b.name));
-  });
-  S.filtered = out;
+  const P = Search.parse(S.q);
+  const scored = P.groups.length > 0;
+  const out = [];
+  for (const f of S.files) {
+    if (S.kind !== 'all' && f.kind !== S.kind) continue;
+    if (S.ext !== 'all' && f.ext !== S.ext) continue;
+    if (S.folder && !Search.inFolder(f.dir, S.folder)) continue;   // subtree, not exact match
+    if (!Search.scopeOk(f, P.scopes)) continue;
+    if (scored) {
+      const r = Search.scoreFile(f, P);
+      if (!r.ok) continue;
+      out.push({ f, s: r.score });
+    } else out.push({ f, s: 0 });
+  }
+  if (scored) {
+    // ranking is the sort: score desc, then name, then folder
+    out.sort((a, b) => (b.s - a.s) || a.f.name.localeCompare(b.f.name) || a.f.dir.localeCompare(b.f.dir));
+  } else {
+    const dir = S.sort.startsWith('-') ? -1 : 1;
+    const key = S.sort.replace('-', '');
+    out.sort((a, b) => {
+      if (key === 'name') return dir * a.f.name.localeCompare(b.f.name);
+      if (key === 'kind') return dir * (a.f.kind.localeCompare(b.f.kind) || a.f.name.localeCompare(b.f.name));
+      return dir * ((a.f[key] - b.f[key]) || a.f.name.localeCompare(b.f.name));
+    });
+  }
+  S.filtered = out.map(o => o.f);
 }
+
+function render() {
+  compute();
+  renderWindow();
+}
+
+// ---------- virtualized feed ----------
 
 function tileWidth() {
   return { 'grid-s': 120, 'grid-m': 190, 'grid-l': 300, list: 72 }[S.view];
 }
 
-// ---------- rendering ----------
-
-function thumbHtml(f) {
-  if (f.kind === 'image') {
-    // SVGs: the browser is the rasterizer — no server-side thumbnail needed
-    const src = f.ext === 'svg' ? mediaUrl(f) : thumbUrl(f, tileWidth() * 2);
-    return `<img loading="lazy" src="${src}" onerror="this.closest('.thumb').innerHTML='<div class=ph>🖼️<small>${f.ext.toUpperCase()}</small></div>'">`;
-  }
-  // video: real first-frame preview; batched rendering keeps concurrent fetches sane
-  if (f.kind === 'video') return `<video preload="metadata" muted src="${mediaUrl(f)}"></video>`;
-  if (f.kind === 'audio') return `<div class="ph">🎵<small>${f.ext.toUpperCase()}</small></div>`;
-  return `<div class="ph">📄</div>`;
+// Offscreen probe card: measures the real row height for the current tile size
+// instead of guessing it. Mirrors the feed's view classes so CSS applies.
+let probeWrap = null, probe = null;
+function makeProbe() {
+  probeWrap = document.createElement('div');
+  probeWrap.className = 'feed probe-wrap';
+  probeWrap.innerHTML =
+    '<article class="card probe">' +
+    '<div class="thumb"></div>' +
+    '<div class="card-info">' +
+    '<div class="card-name">sample-image.png</div>' +
+    '<div class="card-dir">C:\\some\\folder</div>' +
+    '<div class="card-meta"><span class="badge badge-image">image</span><span>PNG</span><span>1.2 MB</span></div>' +
+    '<div class="card-actions"><button class="primary">▶ View</button><button>ⓘ Details</button><button>📁</button></div>' +
+    '</div></article>';
+  document.body.appendChild(probeWrap);
+  probe = probeWrap.querySelector('.card');
 }
 
-function render() {
-  stopAllMedia(); // DOM is rebuilt, so any inline player is gone — keep state honest
-  compute();
-  S.shown = Math.max(S.shown, Math.min(BATCH, S.filtered.length));
-  const slice = S.filtered.slice(0, S.shown);
+function layout() {
+  const w = feed.clientWidth;
+  const tile = tileWidth();
+  const isList = S.view === 'list';
+  const cols = isList ? 1 : Math.max(1, Math.floor((w + V.gap) / (tile + V.gap)));
+  const cellW = isList ? w : (w - (cols - 1) * V.gap) / cols;
+  probeWrap.className = 'feed ' + S.view;
+  probe.style.width = cellW + 'px';
+  Object.assign(V, { cols, cellW, rowH: probe.offsetHeight });
   feed.className = 'feed ' + S.view;
-  if (!slice.length) {
-    feed.innerHTML = `<div class="empty">${S.scanning ? 'Waiting for scan…' : 'No files match — try clearing filters.'}</div>`;
+}
+
+// Videos load their first frame only near the viewport (web.dev lazy-media guidance);
+// images are cheap cached JPEGs and load with the cell.
+const vidIO = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    const v = e.target;
+    if (v._pend && e.isIntersecting) { v.src = v._pend; v._pend = null; }
+  }
+}, { rootMargin: '150px' });
+
+function ensureImg(cell) {
+  if (!cell._img) {
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.onerror = () => {          // broken/undecodable image: show the format placeholder
+      img.style.display = 'none';
+      const ph = ensurePh(cell);
+      ph.style.display = '';
+      ph.innerHTML = '🖼️<small>' + cell._ext.textContent + '</small>';
+    };
+    cell._thumb.appendChild(img);
+    cell._img = img;
+  }
+  return cell._img;
+}
+
+function ensureVid(cell) {
+  if (!cell._vid) {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.muted = true;
+    vidIO.observe(v);
+    cell._thumb.appendChild(v);
+    cell._vid = v;
+  }
+  return cell._vid;
+}
+
+function ensureAud(cell) {
+  if (!cell._aud) {
+    const a = document.createElement('audio');
+    cell._thumb.appendChild(a);
+    cell._aud = a;
+  }
+  return cell._aud;
+}
+
+function ensurePh(cell) {
+  if (!cell._ph) {
+    const ph = document.createElement('div');
+    ph.className = 'ph';
+    cell._thumb.appendChild(ph);
+    cell._ph = ph;
+  }
+  return cell._ph;
+}
+
+function showThumb(cell, f) {
+  const img = ensureImg(cell), vid = ensureVid(cell), ph = ensurePh(cell);
+  img.style.display = f.kind === 'image' ? '' : 'none';
+  vid.style.display = f.kind === 'video' ? '' : 'none';
+  ph.style.display = (f.kind === 'audio' || f.kind === 'other') ? '' : 'none';
+  if (f.kind === 'image') {
+    // SVGs: the browser is the rasterizer — no server-side thumbnail needed
+    const src = f.ext === 'svg' ? mediaUrl(f) : thumbUrl(f, Math.max(200, Math.round(V.cellW * 2)));
+    if (cell._img.getAttribute('src') !== src) cell._img.setAttribute('src', src);
+  } else if (f.kind === 'video') {
+    const url = mediaUrl(f);
+    if (cell._vid.getAttribute('src') !== url) {
+      cell._vid.removeAttribute('src');
+      cell._vid.load();            // cancel any in-flight fetch for the old file
+      cell._vid._pend = url;       // observer attaches it when near the viewport
+    }
+  } else {
+    ph.innerHTML = f.kind === 'audio' ? '🎵<small>' + f.ext.toUpperCase() + '</small>' : '📄';
+  }
+}
+
+function makeCell() {
+  const cell = document.createElement('article');
+  cell.className = 'card';
+  cell.innerHTML =
+    '<div class="thumb"></div>' +
+    '<div class="card-info">' +
+    '<div class="card-name"></div>' +
+    '<div class="card-dir"></div>' +
+    '<div class="card-meta"><span class="badge"></span><span class="c-ext"></span><span class="c-size"></span></div>' +
+    '<div class="card-actions">' +
+    '<button class="primary" data-act="play"></button>' +
+    '<button data-act="info">ⓘ Details</button>' +
+    '<button data-act="folder">📁</button>' +
+    '</div></div>';
+  cell._thumb = cell.querySelector('.thumb');
+  cell._name = cell.querySelector('.card-name');
+  cell._dir = cell.querySelector('.card-dir');
+  cell._badge = cell.querySelector('.badge');
+  cell._ext = cell.querySelector('.c-ext');
+  cell._size = cell.querySelector('.c-size');
+  cell._play = cell.querySelector('.primary');
+  cell._img = null; cell._vid = null; cell._aud = null; cell._ph = null; cell._fs = null;
+  cell.style.display = 'none';
+  feed.appendChild(cell);
+  return cell;
+}
+
+function assignCell(cell, f, gi) {
+  if (S.playingCell === cell && S.playingFile !== f) stopAllMedia();  // recycled mid-play
+  cell.dataset.i = gi;
+  cell._name.textContent = f.name;
+  cell._name.title = f.name;
+  cell._dir.textContent = f.dir;
+  cell._dir.title = f.dir;
+  cell._badge.className = 'badge badge-' + f.kind;
+  cell._badge.textContent = f.kind;
+  cell._ext.textContent = f.ext.toUpperCase();
+  cell._size.textContent = fmtSize(f.size);
+  cell._play.textContent = f.kind === 'image' ? '▶ View' : '▶ Play';
+  showThumb(cell, f);
+}
+
+function renderWindow() {
+  const n = S.filtered.length;
+  const rows = Math.max(1, Math.ceil(n / V.cols));
+  const feedTop = feed.getBoundingClientRect().top + window.scrollY;
+  feed.style.height = (rows * (V.rowH + V.gap) - V.gap) + 'px';
+
+  if (!n) {
+    if (V.cells.length || !feed.querySelector('.empty')) {
+      stopAllMedia();
+      for (const c of V.cells) c.remove();
+      V.cells.length = 0;
+      feed.innerHTML = '';
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = S.scanning ? 'Waiting for scan…' : 'No files match — try clearing filters.';
+      feed.appendChild(empty);
+    }
     return;
   }
-  feed.innerHTML = slice.map((f, i) => `
-    <article class="card" data-i="${i}">
-      <div class="thumb" data-act="play">${thumbHtml(f)}</div>
-      <div class="card-info">
-        <div class="card-name" title="${esc(f.name)}">${esc(f.name)}</div>
-        <div class="card-dir" title="${esc(f.dir)}">${esc(f.dir)}</div>
-        <div class="card-meta">
-          <span class="badge badge-${f.kind}">${f.kind}</span>
-          <span>${f.ext.toUpperCase()}</span><span>${fmtSize(f.size)}</span>
-        </div>
-        <div class="card-actions">
-          <button class="primary" data-act="play">▶ ${f.kind === 'image' ? 'View' : 'Play'}</button>
-          <button data-act="info">ⓘ Details</button>
-          <button data-act="folder">📁</button>
-        </div>
-      </div>
-    </article>`).join('');
+
+  // window of rows overlapping the viewport, plus overscan
+  const margin = V.rowH * OVERSCAN_ROWS;
+  const firstRow = Math.max(0, Math.floor((window.scrollY - feedTop - margin) / (V.rowH + V.gap)));
+  const lastRow = Math.min(rows - 1, Math.ceil((window.scrollY + window.innerHeight - feedTop + margin) / (V.rowH + V.gap)));
+  const first = firstRow * V.cols;
+  const last = Math.min(n - 1, (lastRow + 1) * V.cols - 1);
+
+  while (V.cells.length < last - first + 1) V.cells.push(makeCell());
+  for (let s = 0; s < V.cells.length; s++) {
+    const cell = V.cells[s], gi = first + s;
+    if (gi > last || gi >= n) {
+      if (cell.style.display !== 'none') {
+        if (S.playingCell === cell) stopAllMedia();
+        cell.style.display = 'none';
+      }
+      continue;
+    }
+    cell.style.display = '';
+    const f = S.filtered[gi];
+    if (cell._f !== f) { assignCell(cell, f, gi); cell._f = f; }
+    const col = gi % V.cols, row = (gi / V.cols) | 0;
+    cell.style.left = (col * (V.cellW + V.gap)) + 'px';
+    cell.style.top = (row * (V.rowH + V.gap)) + 'px';
+    cell.style.width = V.cellW + 'px';
+    cell.style.height = V.rowH + 'px';
+  }
+}
+
+// ---------- sidebar: folder tree ----------
+
+let tree = { roots: [], nodes: new Map() };
+const treeOpen = {};            // path → open, survives rebuilds while scanning
+let treeSig = '';
+
+function buildTree() {
+  const dirs = {};
+  for (const f of S.files) dirs[f.dir] = (dirs[f.dir] || 0) + 1;
+  const nodes = new Map(), roots = [];
+  for (const [d, n] of Object.entries(dirs)) {
+    const segs = d.split(/[\\/]+/).filter(Boolean);
+    let path = '', parent = null;
+    for (let i = 0; i < segs.length; i++) {
+      path = path ? path + '\\' + segs[i] : segs[i];
+      let node = nodes.get(path);
+      if (!node) {
+        // roots and their children start expanded; deeper levels stay folded
+        node = { path, label: i === 0 ? segs[i] + '\\' : segs[i], depth: i, count: 0, kids: [],
+                 open: treeOpen[path] !== undefined ? treeOpen[path] : i <= 1 };
+        nodes.set(path, node);
+        if (parent) parent.kids.push(node); else roots.push(node);
+      }
+      node.count += n;          // subtree total: every ancestor accumulates
+      parent = node;
+    }
+  }
+  tree = { roots, nodes };
+}
+
+function renderTree() {
+  const rows = [];
+  (function walk(list) {
+    for (const node of list) {
+      rows.push(node);
+      if (node.open && node.kids.length) walk(node.kids);
+    }
+  })(tree.roots);
+  const shown = rows.slice(0, 400);
+  const sig = shown.map(x => x.path + ':' + x.count + (x.open ? '+' : '-')).join('\n');
+  if (sig === treeSig) return;  // scanning poll: skip DOM churn when nothing changed
+  treeSig = sig;
+  folderList.innerHTML = shown.map(x =>
+    `<div class="folder-item${S.folder === x.path ? ' on' : ''}" data-path="${esc(x.path)}" style="margin-left:${x.depth * 10}px" title="${esc(x.path)}">` +
+    `<span class="twist">${x.kids.length ? (x.open ? '▾' : '▸') : '·'}</span>` +
+    `${esc(x.label)}<span class="count">${x.count.toLocaleString()}</span></div>`
+  ).join('');
 }
 
 function refreshSidebar() {
-  const kinds = {}, exts = {}, dirs = {};
-  for (const f of S.files) {
-    kinds[f.kind] = (kinds[f.kind] || 0) + 1;
-    exts[f.ext] = (exts[f.ext] || 0) + 1;
-    dirs[f.dir] = (dirs[f.dir] || 0) + 1;
-  }
-  // ext options (respect kind filter)
-  const cur = extFilter.value;
+  const kinds = {};
   const fe = {};
   for (const f of S.files) {
+    kinds[f.kind] = (kinds[f.kind] || 0) + 1;
     if (S.kind !== 'all' && f.kind !== S.kind) continue;
     fe[f.ext] = (fe[f.ext] || 0) + 1;
   }
+  // ext options (respect kind filter)
+  const cur = extFilter.value;
   extFilter.innerHTML = '<option value="all">All formats</option>' +
     Object.entries(fe).sort((a, b) => b[1] - a[1])
       .map(([e, n]) => `<option value="${e}">${e.toUpperCase()} (${n.toLocaleString()})</option>`).join('');
   if (fe[cur]) extFilter.value = cur;
 
-  // folder list, top 200 by count
-  const top = Object.entries(dirs).sort((a, b) => b[1] - a[1]).slice(0, 200);
-  folderList.innerHTML = top.map(([d, n]) =>
-    `<div class="folder-item${S.folder === d ? ' on' : ''}" data-dir="${esc(d)}" title="${esc(d)}">📁 ${esc(shortDir(d))}<span class="count">${n.toLocaleString()}</span></div>`
-  ).join('');
+  buildTree();
+  renderTree();
 
   stats.innerHTML = `<div>Images <b>${(kinds.image || 0).toLocaleString()}</b></div>` +
     `<div>Videos <b>${(kinds.video || 0).toLocaleString()}</b></div>` +
@@ -154,9 +375,33 @@ function refreshSidebar() {
     `<div>Shown <b>${S.filtered.length.toLocaleString()}</b></div>`;
 }
 
-function shortDir(d) {
-  const parts = d.split(/[\\/]+/);
-  return parts.length > 3 ? '…\\' + parts.slice(-2).join('\\') : d;
+// ---------- active-filter chips ----------
+
+const KIND_LABEL = { image: 'Images', video: 'Videos', audio: 'Audio' };
+
+function renderChips() {
+  const chips = [];
+  if (S.kind !== 'all') chips.push(['kind', KIND_LABEL[S.kind]]);
+  if (S.ext !== 'all') chips.push(['ext', 'Format: ' + S.ext.toUpperCase()]);
+  if (S.folder) chips.push(['folder', 'Folder: ' + S.folder]);
+  chipsEl.hidden = !chips.length;
+  chipsEl.innerHTML = chips.map(([act, label]) =>
+    `<button class="chip" data-clear="${act}" title="Remove this filter">${esc(label)} <span class="x">✕</span></button>`
+  ).join('') + (chips.length > 1 ? '<button class="chip ghost" data-clear="all">Clear all</button>' : '');
+}
+
+function clearFilter(act) {
+  if (act === 'kind') { S.kind = 'all'; syncKindTabs(); }
+  else if (act === 'ext') { S.ext = 'all'; extFilter.value = 'all'; }
+  else if (act === 'folder') S.folder = null;
+  else if (act === 'all') { S.kind = 'all'; S.ext = 'all'; S.folder = null; syncKindTabs(); extFilter.value = 'all'; }
+  renderChips();
+  refreshSidebar();
+  render();
+}
+
+function syncKindTabs() {
+  document.querySelectorAll('#kindTabs button').forEach(x => x.classList.toggle('on', x.dataset.kind === S.kind));
 }
 
 // ---------- one-at-a-time media ----------
@@ -167,39 +412,47 @@ const hasVT = () => typeof document.startViewTransition === 'function' &&
 
 function stopAllMedia() {
   if (S.activeMedia) { try { S.activeMedia.pause(); } catch {} S.activeMedia = null; }
-  document.querySelectorAll('.card.playing').forEach(c => c.classList.remove('playing'));
+  const cell = S.playingCell;
+  if (cell) {
+    cell.classList.remove('playing');
+    if (cell._fs) cell._fs.style.display = 'none';
+    S.playingCell = null; S.playingFile = null;
+  }
   ovMedia.innerHTML = '';
 }
 
 function playInline(f, i) {
   stopAllMedia();
-  const card = feed.querySelector(`.card[data-i="${i}"]`);
-  if (!card) return;
-  const thumb = card.querySelector('.thumb');
-  if (f.kind === 'image') {
-    // images: just open the overlay viewer
-    openOverlay(i);
-    return;
-  }
-  const el = document.createElement(f.kind === 'video' ? 'video' : 'audio');
-  el.src = mediaUrl(f);
+  const cell = feed.querySelector(`.card[data-i="${i}"]`);
+  if (!cell) return;
+  if (f.kind === 'image') { openOverlay(i); return; }
+  const el = f.kind === 'video' ? ensureVid(cell) : ensureAud(cell);
+  ensureImg(cell).style.display = 'none';
+  ensurePh(cell).style.display = 'none';
+  el.style.display = '';
+  el.muted = false;
   el.controls = true;
   el.autoplay = true;
+  el.src = mediaUrl(f);
+  cell.classList.add('playing');
+  S.playingCell = cell; S.playingFile = f; S.activeMedia = el;
   if (f.kind === 'video') {
-    thumb.innerHTML = '';
-    thumb.appendChild(el);
-    const fs = document.createElement('button');
-    fs.className = 'fs-btn';
-    fs.textContent = '⛶ Fullscreen';
-    fs.onclick = e => { e.stopPropagation(); openOverlay(i); };
-    thumb.appendChild(fs);
-  } else {
-    thumb.innerHTML = '';
-    thumb.appendChild(el);
+    if (!cell._fs) {
+      cell._fs = document.createElement('button');
+      cell._fs.className = 'fs-btn';
+      cell._fs.textContent = '⛶ Fullscreen';
+      cell._thumb.appendChild(cell._fs);
+    }
+    cell._fs.style.display = '';
+    cell._fs.onclick = e => { e.stopPropagation(); openOverlay(i); };
   }
-  card.classList.add('playing');
-  S.activeMedia = el;
 }
+
+// ---------- overlay viewer ----------
+
+let savedFocus = null, scrollLocked = false;
+function lockScroll() { if (!scrollLocked) { scrollLocked = true; document.body.style.overflow = 'hidden'; } }
+function unlockScroll() { if (scrollLocked) { scrollLocked = false; document.body.style.overflow = ''; } }
 
 function openOverlay(i) {
   stopAllMedia();
@@ -210,12 +463,22 @@ function openOverlay(i) {
   ovCount.textContent = `${i + 1} / ${S.filtered.length}`;
 
   const thumbImg = f.kind === 'image' ? feed.querySelector(`.card[data-i="${i}"] .thumb img`) : null;
-  // shared-element morph only when coming from the overview and the source card is on screen
-  const morph = f.kind === 'image' && thumbImg && wasHidden && hasVT();
+  // shared-element morph only when coming from the overview, the source card is
+  // actually on screen, and the API is available
+  const morph = f.kind === 'image' && thumbImg && thumbImg.style.display !== 'none' &&
+    thumbImg.offsetParent !== null && wasHidden && hasVT();
 
   const build = () => {
     if (f.kind === 'image') {
-      ovMedia.innerHTML = `<img src="${mediaUrl(f)}" alt="${esc(f.name)}">`;
+      const img = document.createElement('img');
+      img.src = mediaUrl(f);
+      img.alt = f.name;
+      img.title = 'Click to zoom';
+      img.onclick = () => {
+        img.classList.toggle('zoomed');
+        ovMedia.classList.toggle('zoombox', img.classList.contains('zoomed'));
+      };
+      ovMedia.appendChild(img);
     } else if (f.kind === 'video') {
       const v = document.createElement('video');
       v.src = mediaUrl(f); v.controls = true; v.autoplay = true;
@@ -230,6 +493,11 @@ function openOverlay(i) {
       ovMedia.innerHTML = `<div class="ph" style="font-size:3rem">📄</div>`;
     }
     overlay.hidden = false;
+    if (wasHidden) {
+      savedFocus = document.activeElement;
+      lockScroll();
+      overlay.focus();
+    }
   };
 
   if (morph) {
@@ -257,13 +525,14 @@ function closeOverlay() {
   const f = S.filtered[S.overlayIdx];
   const ovImg = ovMedia.querySelector('img');
   const thumbImg = f && f.kind === 'image' ? feed.querySelector(`.card[data-i="${S.overlayIdx}"] .thumb img`) : null;
-  const morph = ovImg && thumbImg && hasVT();
+  const morph = ovImg && thumbImg && thumbImg.style.display !== 'none' && hasVT();
 
   const teardown = () => {
+    stopAllMedia();
     overlay.hidden = true;
-    ovMedia.innerHTML = '';
-    S.activeMedia = null;
-    document.querySelectorAll('.card.playing').forEach(c => c.classList.remove('playing'));
+    unlockScroll();
+    if (savedFocus && savedFocus.isConnected) savedFocus.focus();
+    savedFocus = null;
   };
 
   if (morph) {
@@ -281,10 +550,21 @@ function closeOverlay() {
 }
 
 function ovNav(step) {
-  const n = S.overlayIdx + step;
-  if (n < 0 || n >= S.filtered.length) return;
-  openOverlay(n);
+  const n = S.filtered.length;
+  if (!n) return;
+  openOverlay((S.overlayIdx + step + n) % n);   // wrap around, like every good lightbox
 }
+
+// keep Tab inside the dialog while it's open
+overlay.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || overlay.hidden) return;
+  const btns = ['ovFolder', 'ovClose', 'ovPrev', 'ovNext'].map($).filter(b => b.offsetParent !== null);
+  if (!btns.length) return;
+  const first = btns[0], last = btns[btns.length - 1];
+  if (!overlay.contains(document.activeElement)) { e.preventDefault(); first.focus(); return; }
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 
 // ---------- info drawer ----------
 
@@ -349,8 +629,17 @@ $('ovNext').onclick = () => ovNav(1);
 folderList.addEventListener('click', e => {
   const item = e.target.closest('.folder-item');
   if (!item) return;
-  S.folder = S.folder === item.dataset.dir ? null : item.dataset.dir;
-  S.shown = BATCH;
+  const path = item.dataset.path;
+  const node = tree.nodes.get(path);
+  if (e.target.closest('.twist') && node && node.kids.length) {
+    node.open = !node.open;
+    treeOpen[path] = node.open;
+    treeSig = '';
+    renderTree();
+    return;
+  }
+  S.folder = S.folder === path ? null : path;
+  renderChips();
   refreshSidebar();
   render();
 });
@@ -359,27 +648,38 @@ $('kindTabs').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   S.kind = b.dataset.kind;
-  document.querySelectorAll('#kindTabs button').forEach(x => x.classList.toggle('on', x === b));
-  S.shown = BATCH;
+  syncKindTabs();
+  renderChips();
   refreshSidebar();
   render();
+});
+
+chipsEl.addEventListener('click', e => {
+  const b = e.target.closest('button[data-clear]');
+  if (b) clearFilter(b.dataset.clear);
 });
 
 let searchTimer;
 search.addEventListener('input', () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { S.q = search.value.trim(); S.shown = BATCH; render(); }, 180);
+  searchTimer = setTimeout(() => { S.q = search.value.trim(); render(); }, 180);
 });
-extFilter.addEventListener('change', () => { S.ext = extFilter.value; S.shown = BATCH; render(); });
+extFilter.addEventListener('change', () => { S.ext = extFilter.value; renderChips(); render(); });
 sortSel.addEventListener('change', () => { S.sort = sortSel.value; render(); });
-viewSel.addEventListener('change', () => { S.view = viewSel.value; render(); });
+viewSel.addEventListener('change', () => { S.view = viewSel.value; layout(); render(); });
 
-// lazy batches on scroll
+// scroll → re-window the virtual feed (one rAF per frame, max)
+let scrollRaf = 0;
 window.addEventListener('scroll', () => {
-  if (S.scanning) return;
-  const nearBottom = window.innerHeight + window.scrollY > document.body.offsetHeight - 600;
-  if (nearBottom && S.shown < S.filtered.length) { S.shown += BATCH; render(); }
+  if (scrollRaf) return;
+  scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; renderWindow(); });
 }, { passive: true });
+
+let resizeRaf = 0;
+window.addEventListener('resize', () => {
+  if (resizeRaf) return;
+  resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; layout(); renderWindow(); });
+});
 
 // theme
 const themeBtn = $('themeBtn');
@@ -408,4 +708,8 @@ document.addEventListener('keydown', e => {
   }
 });
 
+// ---------- init ----------
+
+makeProbe();
+layout();
 poll();

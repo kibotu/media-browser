@@ -3,6 +3,44 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.4.0] - 2026-12-26
+
+### Added
+- **Fuzzy search engine** (`static/search.js`, pure functions, Node-tested):
+  - fzf-style ranking: word-boundary, camelCase, consecutive-run and
+    first-character bonuses with a gap penalty that cancels the boundary bonus
+    at ~8 characters — so `brnbw.jpg` finds `brownie.jpg`
+  - tiering: exact `'word`, prefix `^word` and suffix `word$` hits always
+    outrank fuzzy hits; a name match outranks a path match (× 0.4); ties break
+    by name then folder
+  - query language: space = AND, `|` = OR groups, `!word` = exclude,
+    plus scopes `in:<folder>` (any depth, segment-boundary safe),
+    `type:image|video|audio` and `ext:mp4`
+  - scoring 100k files in ~60 ms; 13 behavior tests via `node --test`
+- **Virtualized feed**: only the cells near the viewport exist in the DOM
+  (77 cards for 509 files, ~100 at any scroll position) with a recycled cell
+  pool and a probe card that measures the real row height per tile size —
+  no more batch re-renders that killed inline playback on every keystroke
+- **Viewport-gated video previews**: first frames load via IntersectionObserver
+  within 150 px of the viewport instead of for every rendered card
+- **Folder tree sidebar**: collapsible, subtree counts, roots and their
+  children expanded by default; clicking scopes the feed to that subtree
+- **Active-filter chips** under the search bar (kind / format / folder),
+  each removable, with Clear all — the Google Drive pattern
+- **Lightbox upgrades**: scroll lock while open, focus moves into the dialog
+  and is restored on close, Tab stays inside it, prev/next wrap around,
+  images zoom on click (fit ⇄ actual size)
+
+### Changed
+- Folder filter matches the whole subtree instead of the exact directory —
+  clicking `D:\media` used to show nothing from its subfolders
+- Search ranking replaces plain substring matching: results arrive scored,
+  best match first
+
+### Fixed
+- Form-field accessibility: search box and format select now labelled
+  (Chrome DevTools reported zero issues after)
+
 ## [1.3.1] - 2026-12-26
 
 ### Security
