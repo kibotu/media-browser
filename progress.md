@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-12-26 — CI fix (no version bump)
+
+- [x] The two `is_within` tests encode Windows path semantics (`normcase` is a
+      no-op on POSIX), so they failed on the ubuntu runner — marked
+      `skipif(sys.platform != 'win32')`; 27 pass on Windows, 25 + 2 skipped
+      in CI
+
 ## 2026-12-26 — Demo page + CI (1.5.0)
 
 - [x] `demo/` — real app.js/search.js/style.css driven by a client-side harness:

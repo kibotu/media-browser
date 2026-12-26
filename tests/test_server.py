@@ -2,6 +2,7 @@
 
 import io
 import json
+import sys
 import threading
 import urllib.error
 import urllib.parse
@@ -241,6 +242,7 @@ def test_media_kind_mapping():
 
 # ---------- path boundary (drive-root regression) ----------
 
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows path semantics — project is Windows-only')
 def test_is_within_drive_root():
     # roots like 'D:\' (default fixed-drive scan) — regression: used to 404 everything
     app = ms.App(['D:\\'])
@@ -253,6 +255,7 @@ def test_is_within_drive_root():
     assert app2.is_within('D:\\backup2\\a.mp4') is False
 
 
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows path semantics — project is Windows-only')
 def test_is_within_separator_boundary():
     app = ms.App(['C:\\Users\\kibotu'])
     assert app.is_within('C:\\Users\\kibotu\\Documents\\a.png') is True
