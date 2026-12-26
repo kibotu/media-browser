@@ -25,8 +25,10 @@ Built for smart IT friends: one Python file, zero build step, runs anywhere with
 - **Keyboard shortcuts** — `/` search, `Esc` close, `←`/`→` navigate
 - **Safe by default** — every file request is resolved and verified inside your configured
   roots; junk folders (`$RECYCLE.BIN`, `node_modules`, …) are pruned during scan
-- **Tested** — 12 integration tests covering scanning, serving, ranges, thumbnails,
-  metadata and the traversal guard
+- **Idempotent startup** — re-running just works: an already-running instance gets reused,
+  a port conflict moves to the next free port instead of crashing
+- **Tested** — 15 integration tests covering scanning, serving, ranges, thumbnails,
+  metadata, the traversal guard and startup idempotency
 
 ## Get started
 
@@ -61,7 +63,7 @@ progress and fills in as files are found. `Ctrl+C` stops the server.
 No build step — plain HTML/CSS/JS served by Python.
 
 ```powershell
-uv run pytest        # 12 integration tests
+uv run pytest        # 15 integration tests
 ```
 
 ## Project layout

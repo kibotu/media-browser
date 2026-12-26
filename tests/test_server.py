@@ -158,3 +158,32 @@ def test_media_kind_mapping():
     assert ms.media_kind('.mkv') == 'video'
     assert ms.media_kind('.opus') == 'audio'
     assert ms.media_kind('.xyz') == 'other'
+
+
+# ---------- idempotent startup ----------
+
+def test_ping_identifies_our_server(media):
+    r = get(media['url'], '/api/ping')
+    assert json.loads(r.read())['app'] == 'media-server'
+    port = urllib.parse.urlparse(media['url']).port
+    assert ms.ping_server(port) is True
+
+
+def test_ping_false_for_dead_port():
+    # bind, release, then probe: nothing may be listening there
+    import socket
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    port = s.getsockname()[1]
+    s.close()
+    assert ms.ping_server(port) is False
+
+
+def test_busy_port_raises_so_main_can_move_on(media):
+    # a second bind on a live listener must fail hard (no SO_REUSEADDR steal)
+    port = urllib.parse.urlparse(media['url']).port
+    try:
+        ms.Server(('127.0.0.1', port), ms.Handler)
+        pytest.fail('bind to a live port should raise OSError')
+    except OSError:
+        pass

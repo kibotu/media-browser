@@ -3,6 +3,24 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.1.1] - 2026-12-26
+
+### Added
+- Idempotent startup: re-running the script detects an already-running Media Server via
+  `/api/ping` and reuses it (opens the browser, exits cleanly) instead of crashing
+- Auto-open browser on start
+- Server marker endpoint `/api/ping`
+
+### Changed
+- Port conflicts no longer fatal: if another app holds the port, the server moves to the
+  next free one (up to 20 attempts) and prints where it landed
+- Disabled `SO_REUSEADDR` so a second instance can't silently bind over a live listener
+  (Windows bind-steal hazard)
+
+### Fixed
+- "Previews not loading / video not playing" reports traced to a stale server instance on
+  the port; verified healthy behaviour end-to-end in Chrome (thumbnails, playback, ranges)
+
 ## [1.1.0] - 2026-12-26
 
 ### Added

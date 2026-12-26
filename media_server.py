@@ -18,6 +18,8 @@ import os
 import threading
 import time
 import urllib.parse
+import urllib.request
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PIL import Image, ImageOps
@@ -270,6 +272,9 @@ class Handler(BaseHTTPRequestHandler):
             ctype = 'text/javascript; charset=utf-8' if route.endswith('.js') else 'text/css; charset=utf-8'
             self.send_static(route[1:], ctype)
             return
+        if route == '/api/ping':
+            self.send_json({'app': 'media-server'})
+            return
         if route == '/api/index':
             frm = int(qs.get('from', ['0'])[0])
             with self.app.scanner.lock:
@@ -333,22 +338,54 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def ping_server(port: int) -> bool:
+    """True if a Media Server is already listening on this port."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/ping', timeout=1) as r:
+            return json.loads(r.read()).get('app') == 'media-server'
+    except Exception:
+        return False
+
+
+class Server(ThreadingHTTPServer):
+    # Windows: SO_REUSEADDR would let a second process silently bind over a
+    # live listener. We want a hard failure so main() can pick another port.
+    allow_reuse_address = False
+
+
 def main():
     ap = argparse.ArgumentParser(description='Local media browser server')
     ap.add_argument('--root', nargs='*', help='Root folder(s) to scan (default: all fixed drives)')
     ap.add_argument('--port', type=int, default=9090)
     args = ap.parse_args()
 
+    url = f'http://127.0.0.1:{args.port}'
+    if ping_server(args.port):
+        print(f'Media Server is already running at {url} — reusing it.')
+        webbrowser.open(url)
+        return
+
     roots = args.root or fixed_drives()
     app = App(roots, args.port)
     Handler.app = app
 
+    port = args.port
+    while True:
+        try:
+            server = Server(('127.0.0.1', port), Handler)
+            break
+        except OSError:
+            port += 1
+            if port > args.port + 20:
+                raise SystemExit(f'No free port between {args.port} and {port - 1}.')
+
     t = threading.Thread(target=app.scanner.run, daemon=True)
     t.start()
 
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
     print(f'Media Server — roots: {", ".join(roots)}')
-    print(f'Open http://127.0.0.1:{args.port}  (scanning in background, Ctrl+C to stop)')
+    print(f'Open {url if port == args.port else f"http://127.0.0.1:{port}"}  '
+          f'(scanning in background, Ctrl+C to stop)')
+    webbrowser.open(f'http://127.0.0.1:{port}')
     try:
         server.serve_forever()
     except KeyboardInterrupt:
