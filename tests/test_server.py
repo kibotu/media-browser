@@ -164,19 +164,40 @@ def test_media_kind_mapping():
 
 def test_ping_identifies_our_server(media):
     r = get(media['url'], '/api/ping')
-    assert json.loads(r.read())['app'] == 'media-server'
+    payload = json.loads(r.read())
+    assert payload['app'] == 'media-server'
+    assert payload['roots'] == [media['root']]
     port = urllib.parse.urlparse(media['url']).port
-    assert ms.ping_server(port) is True
+    assert ms.probe_server(port)['app'] == 'media-server'
 
 
-def test_ping_false_for_dead_port():
+def test_probe_false_for_dead_port():
     # bind, release, then probe: nothing may be listening there
     import socket
     s = socket.socket()
     s.bind(('127.0.0.1', 0))
     port = s.getsockname()[1]
     s.close()
-    assert ms.ping_server(port) is False
+    assert ms.probe_server(port) is None
+
+
+def test_probe_rejects_foreign_server():
+    from http.server import HTTPServer, BaseHTTPRequestHandler
+
+    class Foreign(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(b'{"app": "something-else"}')
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(('127.0.0.1', 0), Foreign)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    assert ms.probe_server(srv.server_port) is None
+    srv.shutdown()
 
 
 def test_busy_port_raises_so_main_can_move_on(media):

@@ -14,6 +14,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 ### Changed
 - Port conflicts no longer fatal: if another app holds the port, the server moves to the
   next free one (up to 20 attempts) and prints where it landed
+- Re-running with a *different* `--root` than the live instance starts a second server on
+  the next free port instead of silently reusing the wrong one
 - Disabled `SO_REUSEADDR` so a second instance can't silently bind over a live listener
   (Windows bind-steal hazard)
 

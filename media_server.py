@@ -273,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_static(route[1:], ctype)
             return
         if route == '/api/ping':
-            self.send_json({'app': 'media-server'})
+            self.send_json({'app': 'media-server', 'roots': self.app.roots, 'port': self.server.server_port})
             return
         if route == '/api/index':
             frm = int(qs.get('from', ['0'])[0])
@@ -338,13 +338,14 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def ping_server(port: int) -> bool:
-    """True if a Media Server is already listening on this port."""
+def probe_server(port: int) -> dict | None:
+    """Config of a Media Server already running on this port, else None."""
     try:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/ping', timeout=1) as r:
-            return json.loads(r.read()).get('app') == 'media-server'
+            info = json.loads(r.read())
+            return info if info.get('app') == 'media-server' else None
     except Exception:
-        return False
+        return None
 
 
 class Server(ThreadingHTTPServer):
@@ -359,13 +360,19 @@ def main():
     ap.add_argument('--port', type=int, default=9090)
     args = ap.parse_args()
 
-    url = f'http://127.0.0.1:{args.port}'
-    if ping_server(args.port):
-        print(f'Media Server is already running at {url} — reusing it.')
-        webbrowser.open(url)
-        return
-
     roots = args.root or fixed_drives()
+    running = probe_server(args.port)
+    if running:
+        same_roots = [os.path.normcase(os.path.normpath(r)) for r in running['roots']] == \
+                     [os.path.normcase(os.path.normpath(r)) for r in roots]
+        url = f'http://127.0.0.1:{args.port}'
+        if same_roots:
+            print(f'Media Server is already running at {url} with the same roots — reusing it.')
+            webbrowser.open(url)
+            return
+        print(f'Note: :{args.port} scans {", ".join(running["roots"])} — '
+              f'starting a second instance for {", ".join(roots)}.')
+
     app = App(roots, args.port)
     Handler.app = app
 
@@ -378,13 +385,14 @@ def main():
             port += 1
             if port > args.port + 20:
                 raise SystemExit(f'No free port between {args.port} and {port - 1}.')
+    if port != args.port:
+        print(f'Port {args.port} is busy — using {port} instead.')
 
     t = threading.Thread(target=app.scanner.run, daemon=True)
     t.start()
 
     print(f'Media Server — roots: {", ".join(roots)}')
-    print(f'Open {url if port == args.port else f"http://127.0.0.1:{port}"}  '
-          f'(scanning in background, Ctrl+C to stop)')
+    print(f'Open http://127.0.0.1:{port}  (scanning in background, Ctrl+C to stop)')
     webbrowser.open(f'http://127.0.0.1:{port}')
     try:
         server.serve_forever()
