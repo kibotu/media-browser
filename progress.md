@@ -2,6 +2,25 @@
 
 ## 2026-12-26 — Overhaul media browser
 
+### Shared element transitions (overview ⇄ fullscreen)
+
+- [ ] Native View Transitions API: card thumbnail morphs into the overlay image and back
+- [ ] Videos keep the fade (browser doesn't snapshot media reliably) — graceful fallback
+- [ ] Graceful degradation when `startViewTransition` is unavailable
+- [ ] Verify in Chrome, changelog 1.2.0
+
+### Bugfix: media 404s on drive-root scans
+
+- [x] `is_within()` double-separator bug: roots like `D:\` produced `d:\\`+`\` prefix that
+      never matched real paths → all /media, /api/thumb, /api/info returned 404
+- [x] Regression tests for drive-root boundary (incl. `C:\Users` vs `C:\UsersEvil`) — 19 tests pass
+- [x] Real video previews: lazy `<video preload="metadata">` first frame (batched rendering);
+      verified in Chrome: readyState 4, frame width 320, zero console errors
+- [x] Indexing progress bar: indeterminate animated bar + counts during scan (verified:
+      animation resolves, `slide` 1.5s, accent colour)
+- [x] Fluidity pass: card hover lift + fade-in, drawer slide-in, overlay fade, smooth theme
+      transitions, styled scrollbars, `prefers-reduced-motion` guard
+
 - [x] Audit existing `media_server.py` (single-file http.server, dark-only, D:\ only, no tests)
 - [x] Multi-root background scan (`--root`, defaults to all fixed drives), uv project + Pillow
 - [x] Thumbnail API with LRU cache, `/api/info` metadata, range requests, path-traversal guard

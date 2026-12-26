@@ -136,9 +136,12 @@ class App:
             real = os.path.realpath(full)
         except OSError:
             return False
+        nreal = os.path.normcase(real)
         for root in self.roots:
-            r = os.path.realpath(root)
-            if os.path.normcase(real) == os.path.normcase(r) or os.path.normcase(real).startswith(os.path.normcase(r) + os.sep):
+            nr = os.path.normcase(os.path.realpath(root)).rstrip(os.sep)
+            # exact match, or a separator boundary — never a prefix accident
+            # (root 'D:\' must match 'D:\backup\x.mp4' but not 'D:\backup2\x.mp4')
+            if nreal == nr or nreal.startswith(nr + os.sep):
                 return True
         return False
 

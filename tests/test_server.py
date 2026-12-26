@@ -160,6 +160,31 @@ def test_media_kind_mapping():
     assert ms.media_kind('.xyz') == 'other'
 
 
+# ---------- path boundary (drive-root regression) ----------
+
+def test_is_within_drive_root():
+    # roots like 'D:\' (default fixed-drive scan) — regression: used to 404 everything
+    app = ms.App(['D:\\'])
+    assert app.is_within('D:\\backup\\vids\\clip.mp4') is True
+    assert app.is_within('D:\\') is True
+    assert app.is_within('C:\\Windows\\x.mp4') is False      # other drive
+    # drive-root prefix must not swallow sibling names
+    app2 = ms.App(['D:\\backup'])
+    assert app2.is_within('D:\\backup\\a.mp4') is True
+    assert app2.is_within('D:\\backup2\\a.mp4') is False
+
+
+def test_is_within_separator_boundary():
+    app = ms.App(['C:\\Users\\kibotu'])
+    assert app.is_within('C:\\Users\\kibotu\\Documents\\a.png') is True
+    assert app.is_within('C:\\Users\\kibotu2\\a.png') is False
+
+
+def test_is_within_blocks_traversal():
+    app = ms.App(['C:\\media'])
+    assert app.is_within('C:\\media\\..\\..\\Windows\\x.mp4') is False
+
+
 # ---------- idempotent startup ----------
 
 def test_ping_identifies_our_server(media):

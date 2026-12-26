@@ -49,9 +49,9 @@ async function poll() {
     refreshSidebar();
   }
   S.scanning = !d.done;
-  status.textContent = S.scanning
-    ? `Scanning… ${d.total.toLocaleString()} files · ${d.dirs.toLocaleString()} folders · ${d.elapsed}s`
-    : `${S.files.length.toLocaleString()} files indexed in ${d.elapsed}s`;
+  status.innerHTML = S.scanning
+    ? `<div class="progress"><div class="bar"></div></div><span>Scanning… ${d.total.toLocaleString()} files · ${d.dirs.toLocaleString()} folders · ${d.elapsed}s</span>`
+    : `<span>${S.files.length.toLocaleString()} files indexed in ${d.elapsed}s</span>`;
   if (S.scanning) setTimeout(poll, 2000);
   else refreshSidebar();
 }
@@ -84,7 +84,8 @@ function tileWidth() {
 
 function thumbHtml(f) {
   if (f.kind === 'image') return `<img loading="lazy" src="${thumbUrl(f, tileWidth() * 2)}" onerror="this.closest('.thumb').innerHTML='<div class=ph>🖼️<small>${f.ext.toUpperCase()}</small></div>'">`;
-  if (f.kind === 'video') return `<div class="ph">🎬<small>${f.ext.toUpperCase()}</small></div>`;
+  // video: real first-frame preview; batched rendering keeps concurrent fetches sane
+  if (f.kind === 'video') return `<video preload="metadata" muted src="${mediaUrl(f)}"></video>`;
   if (f.kind === 'audio') return `<div class="ph">🎵<small>${f.ext.toUpperCase()}</small></div>`;
   return `<div class="ph">📄</div>`;
 }

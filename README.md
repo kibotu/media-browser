@@ -10,8 +10,8 @@ Built for smart IT friends: one Python file, zero build step, runs anywhere with
 
 - **Multi-drive scan** — defaults to all fixed drives, or pick roots: `--root D:\ E:\`
 - **Background indexing** — open the page immediately, results stream in with live progress
-- **Views** — list view or grid in three preview sizes (S / M / L), lazy-loaded thumbnails
-  generated server-side (Pillow, LRU-cached) so even 8000px images load fast
+- **Views** — list view or grid in three preview sizes (S / M / L); images get fast
+  server-side thumbnails (Pillow, LRU-cached), videos show their real first frame
 - **Search & filter** — search names and paths, filter by media kind (image/video/audio),
   format (jpg, mp4, …) and folder, all with live counts
 - **Sort** — name, size, date, type
@@ -79,8 +79,8 @@ progress.md          # work log
 
 ## Notes & limits
 
-- Video thumbnails are hover/click previews via the browser's own decoder (no ffmpeg
-  dependency). `.avi`/`.wmv`/`.mkv` may not play in all browsers — Chrome handles most.
+- Video previews use the browser's own decoder for the first frame (no ffmpeg dependency).
+  `.avi`/`.wmv`/some `.mkv` may not decode in every browser — Chrome handles most.
 - Exclusions are substring matches on directory paths; keep them narrow or you'll hide
   real media. See `DEFAULT_EXCLUDES` in `media_server.py`.
 - The server binds to `127.0.0.1` only — it is not exposed to your network.

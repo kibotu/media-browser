@@ -3,6 +3,26 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.1.2] - 2026-12-26
+
+### Fixed
+- **Media 404s on drive-root scans** (the big one): `is_within()` built its prefix as
+  `normcase(root) + os.sep`, which for roots like `D:\` became `d:\\` + `\` — a double
+  backslash no real path ever starts with. Every `/media`, `/api/thumb` and `/api/info`
+  request 404'd while the file list still showed. Comparison now strips trailing
+  separators and matches on exact-or-separator boundaries (with regression tests for
+  drive roots and sibling prefixes like `C:\Users` vs `C:\UsersEvil`). The pre-overhaul
+  script had the same bug.
+- Hover lift was cancelled by the card fade-in animation (`fill-mode: both` pinned
+  `transform: none`); switched to `backwards`.
+
+### Added
+- Real video previews: cards now show the actual first frame (`<video preload="metadata">`,
+  rendered in batches so fetches stay sane) instead of a static icon
+- Animated indeterminate progress bar during the indexing phase, with live file/folder counts
+- Fluidity pass: card fade-in + hover lift, drawer slide-in, overlay fade, smooth theme
+  transitions, styled scrollbars, `prefers-reduced-motion` guard
+
 ## [1.1.1] - 2026-12-26
 
 ### Added
