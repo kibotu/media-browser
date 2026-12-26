@@ -555,6 +555,16 @@ function ovNav(step) {
   openOverlay((S.overlayIdx + step + n) % n);   // wrap around, like every good lightbox
 }
 
+// click outside the media closes the viewer — not on controls, and not when the
+// pointer travelled (a zoomed-canvas drag-scroll ends in a click)
+let downX = 0, downY = 0;
+overlay.addEventListener('mousedown', e => { downX = e.clientX; downY = e.clientY; });
+overlay.addEventListener('click', e => {
+  if (e.target.closest('img, video, audio, button')) return;
+  if (Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) > 8) return;
+  closeOverlay();
+});
+
 // keep Tab inside the dialog while it's open
 overlay.addEventListener('keydown', e => {
   if (e.key !== 'Tab' || overlay.hidden) return;

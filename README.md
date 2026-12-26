@@ -23,7 +23,8 @@ Built for smart IT friends: one Python file, zero build step — Windows only, r
   fullscreen. Starting something new automatically pauses whatever was playing. Images
   open with a shared-element transition (thumbnail morphs into the fullscreen view);
   arrow keys page through results in the overlay (wrapping at the ends). The overlay
-  locks scroll, traps focus inside itself and restores it on close; images zoom on click.
+  locks scroll, traps focus inside itself and restores it on close; images zoom on
+  click; clicking outside the media closes it.
 - **Details drawer** — click ⓘ on any card: size, modified date, image dimensions, full
   path, copy-to-clipboard, open in Explorer
 - **Folder tree** — collapsible sidebar tree with per-folder counts; click to scope

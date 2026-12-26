@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-12-26 — Backdrop click closes viewer (1.4.1)
+
+- [x] Overlay click handler: closes when the click lands outside media and
+      controls; an 8 px pointer-travel guard keeps zoomed drag-scrolls from
+      counting as clicks — verified in Chrome (backdrop closes, drag stays,
+      image click zooms, Esc closes)
+
 ## 2026-12-26 — Search engine + virtualized feed (1.4.0)
 
 Online research first (fzf matching wiki, Immich/PhotoPrism virtualization,

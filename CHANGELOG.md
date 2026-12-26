@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.4.1] - 2026-12-26
+
+### Added
+- Clicking outside the media closes the fullscreen viewer — the lightbox
+  convention. Controls keep their own behaviour, and pointer travel over 8 px
+  is treated as a drag (zoomed-canvas scroll), not a click.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added
