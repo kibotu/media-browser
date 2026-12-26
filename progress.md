@@ -1,5 +1,23 @@
 # Progress
 
+## 2026-12-26 — Demo page + CI (1.5.0)
+
+- [x] `demo/` — real app.js/search.js/style.css driven by a client-side harness:
+      31 sample files (inline SVG gradients + browser-synthesised WAV).
+      Element media loads bypass fetch(), so demo files carry data-URI
+      `url`/`thumb` (two `||` fallbacks in app.js); JSON endpoints via a
+      fetch shim. Verified in Chrome: images load, audio plays (readyState 4),
+      fuzzy/chips/tree/overlay all live, zero console errors
+- [x] `.github/workflows/deploy-demo.yml` — assembles the site and deploys to
+      GitHub Pages on push to main
+- [x] `.github/workflows/release.yml` — build check + pytest + node --test,
+      then `gh release create` tagged with the pyproject version, no `v`
+      prefix, idempotent per version
+- [x] docs/screenshot.png + README demo section with badges
+- [x] Fixed: sidebar "Shown" stat was stale after search/view changes
+      (updateStats() now runs from render())
+- [x] Tests: 27 pytest + 13 node pass; README/CHANGELOG 1.5.0, version bumped
+
 ## 2026-12-26 — Backdrop click closes viewer (1.4.1)
 
 - [x] Overlay click handler: closes when the click lands outside media and

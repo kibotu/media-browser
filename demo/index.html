@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Browser — demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../static/style.css">
+<style>
+  .demo-note { display: flex; align-items: center; gap: 8px; padding: 6px 2px; font-size: .78rem; color: var(--muted); }
+  .demo-note b { color: var(--text); font-weight: 600; }
+  .demo-note a { color: var(--accent); text-decoration: none; }
+  .demo-note a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <div class="brand">🎬 Media Browser</div>
+  <div class="seg" id="kindTabs">
+    <button data-kind="all" class="on">All</button>
+    <button data-kind="image">Images</button>
+    <button data-kind="video">Videos</button>
+    <button data-kind="audio">Audio</button>
+  </div>
+  <div class="group">
+    <label for="extFilter">Format</label>
+    <select id="extFilter"><option value="all">All formats</option></select>
+  </div>
+  <div class="group">
+    <label>Folders</label>
+    <div id="folderList"></div>
+  </div>
+  <div class="stats" id="stats"></div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn mobile-only" aria-label="Menu">☰</button>
+    <input type="search" id="search" aria-label="Search files" placeholder="Search…  fuzzy · 'exact · ^prefix · a|b · !exclude · in:dir · type:video  ( / )" autocomplete="off">
+    <select id="sortSel" aria-label="Sort">
+      <option value="name">Name A→Z</option>
+      <option value="-name">Name Z→A</option>
+      <option value="-size">Size ↓</option>
+      <option value="size">Size ↑</option>
+      <option value="-mtime">Newest</option>
+      <option value="mtime">Oldest</option>
+      <option value="kind">Type</option>
+    </select>
+    <select id="viewSel" aria-label="View">
+      <option value="list">List</option>
+      <option value="grid-s">Grid · S</option>
+      <option value="grid-m" selected>Grid · M</option>
+      <option value="grid-l">Grid · L</option>
+    </select>
+    <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">🌙</button>
+  </header>
+
+  <div class="demo-note"><b>Demo mode</b> — 31 sample files, entirely client-side: search, tree, chips, views and the viewer all run for real. Video previews and playback need the local server · <a href="https://github.com/kibotu/media-browser">kibotu/media-browser</a></div>
+  <div id="chips" class="chips" hidden></div>
+  <div id="status" class="status"></div>
+  <div id="feed" class="feed"></div>
+</div>
+
+<div id="drawer" hidden role="region" aria-label="Details">
+  <div class="drawer-head"><span>Details</span><button id="drawerClose" class="icon-btn">✕</button></div>
+  <div id="drawerBody"></div>
+</div>
+
+<div id="overlay" hidden role="dialog" aria-modal="true" aria-label="Media viewer" tabindex="-1">
+  <div class="ov-head">
+    <div id="ovTitle" class="ov-title"></div>
+    <button id="ovFolder" class="ghost-btn" title="Open folder">📁 Folder</button>
+    <button id="ovClose" class="icon-btn">✕</button>
+  </div>
+  <div id="ovMedia" class="ov-media"></div>
+  <div class="ov-foot">
+    <button id="ovPrev" class="ghost-btn">← Prev</button>
+    <span id="ovCount"></span>
+    <button id="ovNext" class="ghost-btn">Next →</button>
+  </div>
+</div>
+
+<script src="./demo.js"></script>
+<script src="../static/search.js"></script>
+<script src="../static/app.js"></script>
+</body>
+</html>

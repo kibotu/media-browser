@@ -1,0 +1,50 @@
+name: Test, build check and release
+
+# On every push to main: build check, full test suite, then a GitHub Release
+# tagged with the pyproject.toml version — never with a "v" prefix.
+# Re-pushing the same version is a no-op; bump the version to cut a new release.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  check-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: pip install pillow pytest
+
+      - name: Build check
+        run: |
+          python -m compileall -q media_server.py
+          node --check static/app.js
+          node --check static/search.js
+          node --check demo/demo.js
+
+      - name: Tests
+        run: |
+          python -m pytest -q
+          node --test tests/
+
+      - name: Release
+        run: |
+          ver=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          if gh release view "$ver" >/dev/null 2>&1; then
+            echo "Release $ver already exists — skipping."
+          else
+            gh release create "$ver" --title "$ver" --notes "Automated release for $ver (tagged without a v prefix)."
+          fi

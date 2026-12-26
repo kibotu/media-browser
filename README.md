@@ -1,5 +1,8 @@
 # Media Server
 
+[![Deploy demo page](https://github.com/kibotu/media-browser/actions/workflows/deploy-demo.yml/badge.svg)](https://github.com/kibotu/media-browser/actions/workflows/deploy-demo.yml)
+[![Test, build check and release](https://github.com/kibotu/media-browser/actions/workflows/release.yml/badge.svg)](https://github.com/kibotu/media-browser/actions/workflows/release.yml)
+
 A fast local media browser for your hard drives. Point it at one or more drives, and it
 indexes every image, video and audio file — then lets you search, filter, preview at any
 size, and play videos and audio without opening a single app.
@@ -76,6 +79,18 @@ progress and fills in as files are found. `Ctrl+C` stops the server.
 - Videos preview inline on click; the ⛶ button opens fullscreen.
 - In the overlay: ←/→ page (wrapping), click an image to zoom, Esc closes.
 
+## Demo
+
+A live demo runs entirely client-side — the real UI (search, tree, chips, views,
+viewer, themes) against 31 bundled sample files, no server needed:
+
+**https://kibotu.github.io/media-browser/**
+
+It deploys to GitHub Pages on every push to main. Video previews and playback
+need the local server; everything else works in the demo.
+
+![Media browser grid view](docs/screenshot.png)
+
 ## Build / test
 
 No build step — plain HTML/CSS/JS served by Python.
@@ -90,6 +105,9 @@ node --test tests/         # 13 search-engine tests (needs Node ≥ 20)
 ```
 media_server.py      # the whole server: scan, API, static file serving
 static/              # index.html, style.css, search.js, app.js — the UI
+demo/                # client-side demo harness (fetch shim + sample data)
+docs/                # screenshot for the README
+.github/workflows/   # Pages deploy + test/build/release
 tests/               # server integration tests + search-engine tests
 CHANGELOG.md         # Keep a Changelog format
 progress.md          # work log

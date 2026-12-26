@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.5.0] - 2026-12-26
+
+### Added
+- **Demo page** (`demo/`) — the real UI against 31 client-side sample files
+  (inline SVG gradients + a synthesised WAV): search, folder tree, chips, all
+  views, the viewer and themes, with no server at all. Deployed to GitHub
+  Pages on every push to main by `.github/workflows/deploy-demo.yml`
+- **Release workflow** (`.github/workflows/release.yml`) — on push to main:
+  build check (`compileall` + `node --check`), full test suite (pytest +
+  `node --test`), then a GitHub Release tagged with the pyproject version,
+  **never with a `v` prefix**. Re-pushing the same version is a no-op
+- `docs/screenshot.png` — grid-view screenshot, linked from the README
+
+### Changed
+- `mediaUrl` / `thumbUrl` accept `f.url` / `f.thumb` so a demo feed can carry
+  its own data-URI media; the server never sets them, so production is
+  unaffected
+
+### Fixed
+- Sidebar "Shown" count now refreshes on every render — it used to lag after
+  searching or switching views
+
 ## [1.4.1] - 2026-12-26
 
 ### Added

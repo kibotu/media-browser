@@ -38,8 +38,10 @@ function fmtSize(b) {
 function fmtDate(ms) {
   return new Date(ms * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
-const mediaUrl = f => '/media/' + encodeURIComponent((f.dir + '/' + f.name).replace(/[\\/]+/g, '/'));
-const thumbUrl = (f, w) => '/api/thumb?path=' + encodeURIComponent(f.dir + '/' + f.name) + '&w=' + w;
+// f.url / f.thumb let a demo feed carry its own data-URI media; the server
+// never sets them, so this is a no-op in production
+const mediaUrl = f => f.url || '/media/' + encodeURIComponent((f.dir + '/' + f.name).replace(/[\\/]+/g, '/'));
+const thumbUrl = (f, w) => f.thumb || '/api/thumb?path=' + encodeURIComponent(f.dir + '/' + f.name) + '&w=' + w;
 
 // ---------- scan polling ----------
 
@@ -96,6 +98,7 @@ function compute() {
 function render() {
   compute();
   renderWindow();
+  updateStats();
 }
 
 // ---------- virtualized feed ----------
@@ -352,10 +355,8 @@ function renderTree() {
 }
 
 function refreshSidebar() {
-  const kinds = {};
   const fe = {};
   for (const f of S.files) {
-    kinds[f.kind] = (kinds[f.kind] || 0) + 1;
     if (S.kind !== 'all' && f.kind !== S.kind) continue;
     fe[f.ext] = (fe[f.ext] || 0) + 1;
   }
@@ -368,7 +369,12 @@ function refreshSidebar() {
 
   buildTree();
   renderTree();
+  updateStats();
+}
 
+function updateStats() {
+  const kinds = {};
+  for (const f of S.files) kinds[f.kind] = (kinds[f.kind] || 0) + 1;
   stats.innerHTML = `<div>Images <b>${(kinds.image || 0).toLocaleString()}</b></div>` +
     `<div>Videos <b>${(kinds.video || 0).toLocaleString()}</b></div>` +
     `<div>Audio <b>${(kinds.audio || 0).toLocaleString()}</b></div>` +
