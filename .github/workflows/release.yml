@@ -14,6 +14,9 @@ permissions:
 jobs:
   check-and-release:
     runs-on: ubuntu-latest
+    env:
+      # gh ignores GITHUB_TOKEN unless handed it as GH_TOKEN
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
