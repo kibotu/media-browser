@@ -28,8 +28,10 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p site/static
-          cp demo/index.html site/index.html
-          cp demo/demo.js site/demo.js
+          # demo.html/demo.js live at the repo root so ./static/… resolves the
+          # same locally and on Pages, where the demo is the site index
+          cp demo.html site/index.html
+          cp demo.js site/demo.js
           cp static/app.js static/search.js static/style.css site/static/
 
       - uses: actions/configure-pages@v5

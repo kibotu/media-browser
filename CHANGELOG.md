@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.5.1] - 2026-12-26
+
+### Fixed
+- GitHub Pages demo rendered as unstyled HTML: the demo page referenced
+  `../static/…`, which from the Pages site root points outside the site
+  (404 on every asset). The harness now lives at the repo root (`demo.html`,
+  `demo.js`) with `./static/…` references, so relative paths resolve
+  identically in the local preview and the deployed site. Verified both
+  layouts over HTTP and in Chrome: styles, search, images and audio all live.
+
 ## [1.5.0] - 2026-12-26
 
 ### Added

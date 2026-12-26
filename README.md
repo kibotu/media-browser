@@ -86,8 +86,10 @@ viewer, themes) against 31 bundled sample files, no server needed:
 
 **https://kibotu.github.io/media-browser/**
 
-It deploys to GitHub Pages on every push to main. Video previews and playback
-need the local server; everything else works in the demo.
+It deploys to GitHub Pages on every push to main. To preview locally, serve the
+repo root (`python -m http.server`) and open `/demo.html` — same layout as the
+deployed site. Video previews and playback need the local server; everything
+else works in the demo.
 
 ![Media browser grid view](docs/screenshot.png)
 
@@ -105,7 +107,7 @@ node --test tests/search.test.mjs   # 13 search-engine tests (needs Node ≥ 20)
 ```
 media_server.py      # the whole server: scan, API, static file serving
 static/              # index.html, style.css, search.js, app.js — the UI
-demo/                # client-side demo harness (fetch shim + sample data)
+demo.html, demo.js   # client-side demo harness — repo root, mirrors the Pages layout
 docs/                # screenshot for the README
 .github/workflows/   # Pages deploy + test/build/release
 tests/               # server integration tests + search-engine tests

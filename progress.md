@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-12-26 — Pages demo layout fix (1.5.1)
+
+- [x] demo moved to repo root (demo.html / demo.js), refs `./static/…` —
+      one layout for local preview and Pages, no more escaping `../`
+      past the site root; both layouts verified over HTTP + Chrome
+- [x] deploy/release workflows updated to the new paths
+
 ## 2026-12-26 — CI fix (no version bump)
 
 - [x] The two `is_within` tests encode Windows path semantics (`normcase` is a

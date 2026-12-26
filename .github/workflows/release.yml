@@ -33,7 +33,7 @@ jobs:
           python -m compileall -q media_server.py
           node --check static/app.js
           node --check static/search.js
-          node --check demo/demo.js
+          node --check demo.js
 
       - name: Tests
         run: |
