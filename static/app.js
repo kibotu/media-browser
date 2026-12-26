@@ -83,7 +83,11 @@ function tileWidth() {
 // ---------- rendering ----------
 
 function thumbHtml(f) {
-  if (f.kind === 'image') return `<img loading="lazy" src="${thumbUrl(f, tileWidth() * 2)}" onerror="this.closest('.thumb').innerHTML='<div class=ph>🖼️<small>${f.ext.toUpperCase()}</small></div>'">`;
+  if (f.kind === 'image') {
+    // SVGs: the browser is the rasterizer — no server-side thumbnail needed
+    const src = f.ext === 'svg' ? mediaUrl(f) : thumbUrl(f, tileWidth() * 2);
+    return `<img loading="lazy" src="${src}" onerror="this.closest('.thumb').innerHTML='<div class=ph>🖼️<small>${f.ext.toUpperCase()}</small></div>'">`;
+  }
   // video: real first-frame preview; batched rendering keeps concurrent fetches sane
   if (f.kind === 'video') return `<video preload="metadata" muted src="${mediaUrl(f)}"></video>`;
   if (f.kind === 'audio') return `<div class="ph">🎵<small>${f.ext.toUpperCase()}</small></div>`;

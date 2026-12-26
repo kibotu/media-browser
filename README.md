@@ -21,6 +21,8 @@ Built for smart IT friends: one Python file, zero build step, runs anywhere with
   arrow keys page through results in the overlay.
 - **Details drawer** — click ⓘ on any card: size, modified date, image dimensions, full
   path, copy-to-clipboard, open in Explorer
+- **Vector graphics** — SVGs render natively (browser as rasterizer) in cards and
+  fullscreen, with intrinsic dimensions in the details drawer
 - **Dark & light theme**, persisted across sessions
 - **Mobile friendly** — sidebar collapses to a drawer, grid adapts
 - **Keyboard shortcuts** — `/` search, `Esc` close, `←`/`→` navigate

@@ -45,6 +45,38 @@ MIME_OVERRIDES = {
 }
 
 
+def svg_dimensions(full: str):
+    """Best-effort intrinsic size of an SVG: width/height attrs, else viewBox.
+
+    Pillow can't rasterize SVG, so the browser renders it; this only feeds the info drawer.
+    """
+    try:
+        head = open(full, 'rb').read(8192).decode('utf-8', 'ignore')
+    except OSError:
+        return None
+    tag = re.search(r'<svg\b[^>]*>', head)
+    if not tag:
+        return None
+    attrs = tag.group(0)
+
+    def length(name: str):
+        m = re.search(r'\s' + name + r'="([^"]*)"', attrs)
+        if not m:
+            return None
+        n = re.match(r'\s*([\d.]+)', m.group(1))
+        return float(n.group(1)) if n else None
+
+    w, h = length('width'), length('height')
+    if w and h:
+        return w, h
+    vb = re.search(r'\sviewBox="([^"]*)"', attrs)
+    if vb:
+        parts = vb.group(1).replace(',', ' ').split()
+        if len(parts) == 4:
+            return float(parts[2]), float(parts[3])
+    return None
+
+
 def media_kind(ext: str) -> str:
     if ext in IMAGE_EXTS:
         return 'image'
@@ -180,7 +212,13 @@ class App:
             'ext': ext[1:], 'kind': media_kind(ext),
             'size': st.st_size, 'mtime': int(st.st_mtime),
         }
-        if ext in IMAGE_EXTS:
+        if ext == '.svg':
+            dims = svg_dimensions(full)
+            if dims:
+                w, h = dims
+                out['width'] = int(w) if w.is_integer() else w
+                out['height'] = int(h) if h.is_integer() else h
+        elif ext in IMAGE_EXTS:
             try:
                 with Image.open(full) as img:
                     out['width'], out['height'] = img.size

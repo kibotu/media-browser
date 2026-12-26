@@ -2,6 +2,15 @@
 
 ## 2026-12-26 — Overhaul media browser
 
+### Vector graphic (SVG) support
+
+- [x] Card previews: render SVG natively in `<img>` (browser is the rasterizer),
+      bypassing the Pillow thumbnail endpoint — verified in Chrome: naturalWidth 400,
+      loaded, zero console errors; overlay renders it too
+- [x] `/api/info`: intrinsic width/height from `width`/`height` attrs, viewBox fallback
+- [x] Tests: SVG info (attrs + viewBox), native serving, thumb-endpoint behaviour — 23 pass
+- [x] Browser verify done, changelog 1.3.0, version bumped, committed
+
 ### Shared element transitions (overview ⇄ fullscreen)
 
 - [x] Native View Transitions API: card thumbnail morphs into the overlay image and back

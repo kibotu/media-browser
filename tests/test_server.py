@@ -28,6 +28,10 @@ def media(tmp_path_factory):
 
     png(root / 'pics' / 'red.png', (60, 40), (255, 0, 0))
     png(root / 'pics' / 'blue.png', (80, 50), (0, 128, 255))
+    (root / 'pics' / 'icon.svg').write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="red"/></svg>')
+    (root / 'pics' / 'logo.svg').write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0h16v16z"/></svg>')
     (root / 'vids' / 'clip.mp4').write_bytes(b'0123456789' * 100)
     (root / 'audio.mp3').write_bytes(b'ID3fakeaudio')
     (root / 'notes.txt').write_text('not media')
@@ -143,6 +147,36 @@ def test_info_has_metadata_and_dimensions(media):
     assert d['kind'] == 'image'
     assert (d['width'], d['height']) == (60, 40)
     assert d['size'] > 0
+
+
+# ---------- vector graphics ----------
+
+def test_svg_info_from_width_height(media):
+    full = media['root'] + '\\pics\\icon.svg'
+    d = json.loads(get(media['url'], '/api/info?path=' + urllib.parse.quote(full.replace('\\', '/'))).read())
+    assert d['kind'] == 'image'
+    assert (d['width'], d['height']) == (400, 300)
+
+
+def test_svg_info_viewbox_fallback(media):
+    full = media['root'] + '\\pics\\logo.svg'
+    d = json.loads(get(media['url'], '/api/info?path=' + urllib.parse.quote(full.replace('\\', '/'))).read())
+    assert (d['width'], d['height']) == (16, 16)
+
+
+def test_svg_served_natively(media):
+    full = media['root'] + '\\pics\\icon.svg'
+    r = get(media['url'], media_path(media['url'], full))
+    assert r.status == 200
+    assert r.headers['Content-Type'] == 'image/svg+xml'
+    assert b'<svg' in r.read()
+
+
+def test_thumb_endpoint_leaves_svg_to_browser(media):
+    # Pillow can't rasterize SVG; the UI renders it natively instead
+    full = media['root'] + '\\pics\\icon.svg'
+    r = get(media['url'], '/api/thumb?path=' + urllib.parse.quote(full.replace('\\', '/')))
+    assert r.status == 404
 
 
 # ---------- static + misc ----------

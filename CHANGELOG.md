@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.3.0] - 2026-12-26
+
+### Added
+- Vector graphics (SVG) support:
+  - Card previews render SVG natively in the browser — the browser *is* the rasterizer,
+    so the Pillow thumbnail endpoint is bypassed (it can't decode SVG, and shouldn't try)
+  - Details drawer shows intrinsic SVG dimensions: `width`/`height` attributes with a
+    `viewBox` fallback, parsed server-side without new dependencies
+
 ## [1.2.0] - 2026-12-26
 
 ### Added
