@@ -1,4 +1,4 @@
-# Media Server
+# Media Browser
 
 [![Deploy demo page](https://github.com/kibotu/media-browser/actions/workflows/deploy-demo.yml/badge.svg)](https://github.com/kibotu/media-browser/actions/workflows/deploy-demo.yml)
 [![Test, build check and release](https://github.com/kibotu/media-browser/actions/workflows/release.yml/badge.svg)](https://github.com/kibotu/media-browser/actions/workflows/release.yml)
@@ -59,10 +59,10 @@ uv sync
 
 ```powershell
 # all fixed drives, port 9090
-uv run python media_server.py
+uv run python media_browser.py
 
 # specific drives or folders, custom port
-uv run python media_server.py --root D:\media E:\photos --port 8080
+uv run python media_browser.py --root D:\media E:\photos --port 8080
 ```
 
 Then open `http://127.0.0.1:9090`. The first scan runs in the background — the UI shows
@@ -105,7 +105,7 @@ node --test tests/search.test.mjs   # 13 search-engine tests (needs Node ≥ 20)
 ## Project layout
 
 ```
-media_server.py      # the whole server: scan, API, static file serving
+media_browser.py     # the whole server: scan, API, static file serving
 static/              # index.html, style.css, search.js, app.js — the UI
 demo.html, demo.js   # client-side demo harness — repo root, mirrors the Pages layout
 docs/                # screenshot for the README
@@ -120,7 +120,7 @@ progress.md          # work log
 - Video previews use the browser's own decoder for the first frame (no ffmpeg dependency).
   `.avi`/`.wmv`/some `.mkv` may not decode in every browser — Chrome handles most.
 - Exclusions are substring matches on directory paths; keep them narrow or you'll hide
-  real media. See `DEFAULT_EXCLUDES` in `media_server.py`.
+  real media. See `DEFAULT_EXCLUDES` in `media_browser.py`.
 - The server binds to `127.0.0.1` only — it is not exposed to your network. Requests are
   also checked against their `Host`/`Origin` headers, so a malicious web page can't rebind
   a hostname to this port and read your files.

@@ -21,7 +21,7 @@ wheels = [
 ]
 
 [[package]]
-name = "media-server"
+name = "media-browser"
 version = "1.5.1"
 source = { virtual = "." }
 dependencies = [

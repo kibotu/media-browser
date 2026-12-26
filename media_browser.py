@@ -1,9 +1,9 @@
-"""Media Server — browse images, video and audio on local drives.
+"""Media Browser — browse images, video and audio on local drives.
 
 Usage:
-    uv run python media_server.py                  # all fixed drives
-    uv run python media_server.py --root D:\\ E:\\  # specific roots
-    uv run python media_server.py --port 8080
+    uv run python media_browser.py                 # all fixed drives
+    uv run python media_browser.py --root D:\\ E:\\  # specific roots
+    uv run python media_browser.py --port 8080
 """
 
 from __future__ import annotations
@@ -328,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_static(route[1:], ctype)
             return
         if route == '/api/ping':
-            self.send_json({'app': 'media-server', 'roots': self.app.roots, 'port': self.server.server_port})
+            self.send_json({'app': 'media-browser', 'roots': self.app.roots, 'port': self.server.server_port})
             return
         if route == '/api/index':
             frm = int(qs.get('from', ['0'])[0])
@@ -397,11 +397,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def probe_server(port: int) -> dict | None:
-    """Config of a Media Server already running on this port, else None."""
+    """Config of a Media Browser already running on this port, else None."""
     try:
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/ping', timeout=1) as r:
             info = json.loads(r.read())
-            return info if info.get('app') == 'media-server' else None
+            return info if info.get('app') == 'media-browser' else None
     except Exception:
         return None
 
@@ -425,7 +425,7 @@ def main():
                      [os.path.normcase(os.path.normpath(r)) for r in roots]
         url = f'http://127.0.0.1:{args.port}'
         if same_roots:
-            print(f'Media Server is already running at {url} with the same roots — reusing it.')
+            print(f'Media Browser is already running at {url} with the same roots — reusing it.')
             webbrowser.open(url)
             return
         print(f'Note: :{args.port} scans {", ".join(running["roots"])} — '
@@ -449,7 +449,7 @@ def main():
     t = threading.Thread(target=app.scanner.run, daemon=True)
     t.start()
 
-    print(f'Media Server — roots: {", ".join(roots)}')
+    print(f'Media Browser — roots: {", ".join(roots)}')
     print(f'Open http://127.0.0.1:{port}  (scanning in background, Ctrl+C to stop)')
     webbrowser.open(f'http://127.0.0.1:{port}')
     try:

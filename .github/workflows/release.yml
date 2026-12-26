@@ -33,7 +33,7 @@ jobs:
 
       - name: Build check
         run: |
-          python -m compileall -q media_server.py
+          python -m compileall -q media_browser.py
           node --check static/app.js
           node --check static/search.js
           node --check demo.js

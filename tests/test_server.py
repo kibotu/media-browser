@@ -1,4 +1,4 @@
-"""Integration tests for media_server.py — real server, real files."""
+"""Integration tests for media_browser.py — real server, real files."""
 
 import io
 import json
@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 from PIL import Image
 
-import media_server as ms
+import media_browser as ms
 
 # ---------- fixtures ----------
 
@@ -272,10 +272,10 @@ def test_is_within_blocks_traversal():
 def test_ping_identifies_our_server(media):
     r = get(media['url'], '/api/ping')
     payload = json.loads(r.read())
-    assert payload['app'] == 'media-server'
+    assert payload['app'] == 'media-browser'
     assert payload['roots'] == [media['root']]
     port = urllib.parse.urlparse(media['url']).port
-    assert ms.probe_server(port)['app'] == 'media-server'
+    assert ms.probe_server(port)['app'] == 'media-browser'
 
 
 def test_probe_false_for_dead_port():
