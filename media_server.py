@@ -301,7 +301,21 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- routes ----------
 
+    def _local_request(self, method: str) -> bool:
+        # DNS-rebinding guard: Host must name this server's loopback endpoint;
+        # POSTs must come from the same origin (browsers always send Origin).
+        host = self.headers.get('Host', '')
+        name, _, port = host.rpartition(':')
+        if name not in ('127.0.0.1', 'localhost') or port != str(self.server.server_port):
+            return False
+        if method == 'POST':
+            return urllib.parse.urlparse(self.headers.get('Origin', '')).netloc == host
+        return True
+
     def do_GET(self):
+        if not self._local_request('GET'):
+            self.send_error(403)
+            return
         parsed = urllib.parse.urlparse(self.path)
         route = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
@@ -360,6 +374,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
+        if not self._local_request('POST'):
+            self.send_error(403)
+            return
         if self.path == '/open':
             length = int(self.headers.get('Content-Length', 0))
             data = json.loads(self.rfile.read(length))

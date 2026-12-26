@@ -115,12 +115,51 @@ def test_open_outside_root_is_rejected(media):
     req = urllib.request.Request(
         media['url'] + '/open', method='POST',
         data=json.dumps({'path': media['outside']}).encode(),
-        headers={'Content-Type': 'application/json'})
+        headers={'Content-Type': 'application/json', 'Origin': media['url']})
     try:
         urllib.request.urlopen(req)
         pytest.fail('should be rejected')
     except urllib.error.HTTPError as e:
         assert e.status == 404
+
+
+# ---------- trust boundary (DNS rebinding) ----------
+
+def test_rebinding_host_is_rejected(media):
+    # a page that rebinds its own hostname to 127.0.0.1 must not read the index
+    import http.client
+    port = urllib.parse.urlparse(media['url']).port
+    conn = http.client.HTTPConnection('127.0.0.1', port)
+    conn.putrequest('GET', '/api/index', skip_host=True)
+    conn.putheader('Host', f'evil.example:{port}')
+    conn.endheaders()
+    r = conn.getresponse()
+    assert r.status == 403
+    conn.close()
+
+
+def test_cross_origin_post_is_rejected(media):
+    # simple-request POST straight to 127.0.0.1 from another origin (no preflight)
+    import http.client
+    port = urllib.parse.urlparse(media['url']).port
+    conn = http.client.HTTPConnection('127.0.0.1', port)
+    conn.request('POST', '/open', body=json.dumps({'path': media['outside']}),
+                 headers={'Content-Type': 'application/json', 'Origin': 'http://evil.example'})
+    r = conn.getresponse()
+    assert r.status == 403
+    conn.close()
+
+
+def test_same_origin_post_reaches_route(media):
+    # genuine browser POST passes the guard; this one is rejected by is_within
+    import http.client
+    port = urllib.parse.urlparse(media['url']).port
+    conn = http.client.HTTPConnection('127.0.0.1', port)
+    conn.request('POST', '/open', body=json.dumps({'path': media['outside']}),
+                 headers={'Content-Type': 'application/json', 'Origin': media['url']})
+    r = conn.getresponse()
+    assert r.status == 404
+    conn.close()
 
 
 # ---------- thumbnails & info ----------

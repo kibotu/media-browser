@@ -4,7 +4,7 @@ A fast local media browser for your hard drives. Point it at one or more drives,
 indexes every image, video and audio file — then lets you search, filter, preview at any
 size, and play videos and audio without opening a single app.
 
-Built for smart IT friends: one Python file, zero build step, runs anywhere with [uv](https://docs.astral.sh/uv/).
+Built for smart IT friends: one Python file, zero build step — Windows only, runs with [uv](https://docs.astral.sh/uv/).
 
 ## Features
 
@@ -27,16 +27,17 @@ Built for smart IT friends: one Python file, zero build step, runs anywhere with
 - **Mobile friendly** — sidebar collapses to a drawer, grid adapts
 - **Keyboard shortcuts** — `/` search, `Esc` close, `←`/`→` navigate
 - **Safe by default** — every file request is resolved and verified inside your configured
-  roots; junk folders (`$RECYCLE.BIN`, `node_modules`, …) are pruned during scan
+  roots; junk folders (`$RECYCLE.BIN`, `node_modules`, …) are pruned during scan; requests
+  from foreign hostnames or cross-origin pages are rejected (DNS-rebinding guard)
 - **Idempotent startup** — re-running just works: same config reuses the running instance,
   different `--root` starts a second server, a busy port moves to the next free one —
   never a crash
-- **Tested** — 16 integration tests covering scanning, serving, ranges, thumbnails,
-  metadata, the traversal guard and startup idempotency
+- **Tested** — 26 integration tests covering scanning, serving, ranges, thumbnails,
+  metadata, the traversal guard, the local-request guard and startup idempotency
 
 ## Get started
 
-Needs [uv](https://docs.astral.sh/uv/) and Python ≥ 3.11.
+Needs [uv](https://docs.astral.sh/uv/), Windows, and Python ≥ 3.11.
 
 ```powershell
 uv sync
@@ -67,7 +68,7 @@ progress and fills in as files are found. `Ctrl+C` stops the server.
 No build step — plain HTML/CSS/JS served by Python.
 
 ```powershell
-uv run pytest        # 16 integration tests
+uv run pytest        # 26 integration tests
 ```
 
 ## Project layout
@@ -86,4 +87,7 @@ progress.md          # work log
   `.avi`/`.wmv`/some `.mkv` may not decode in every browser — Chrome handles most.
 - Exclusions are substring matches on directory paths; keep them narrow or you'll hide
   real media. See `DEFAULT_EXCLUDES` in `media_server.py`.
-- The server binds to `127.0.0.1` only — it is not exposed to your network.
+- The server binds to `127.0.0.1` only — it is not exposed to your network. Requests are
+  also checked against their `Host`/`Origin` headers, so a malicious web page can't rebind
+  a hostname to this port and read your files.
+- Windows-only: drive detection and `open in default app` rely on Windows APIs.

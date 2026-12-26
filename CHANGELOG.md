@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [SemVer](https://semver.org/).
 
+## [1.3.1] - 2026-12-26
+
+### Security
+- DNS-rebinding guard: every request must be addressed to this server's loopback
+  `Host` (name and port); `POST` endpoints additionally require a same-origin `Origin`
+  (browsers always send it). A malicious web page can no longer rebind a hostname to
+  the port and read `/media`, `/api/*` or trigger `/open` — foreign or cross-origin
+  requests get 403.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added

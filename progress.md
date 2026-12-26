@@ -56,3 +56,12 @@
       (readyState 4, 206 ranges), one-at-a-time pause, details drawer — UI itself is healthy;
       the earlier "previews not loading" was a stale server instance on the port
 - [x] Untracked `.idea/` (IDE config doesn't belong in the repo)
+
+### Follow-up: trust-boundary hardening (design grill)
+
+- [x] Decisions locked: personal-first tool, Windows-only declared, in-memory index stays
+      (no persistence), single-file rule soft, no publishing yet
+- [x] `_local_request()` guard on every request: `Host` must name this loopback endpoint
+      (name + port), `POST` must carry a same-origin `Origin` — 403 otherwise
+- [x] Tests: rebinding Host, cross-origin POST, same-origin POST still routes — 26 pass
+- [x] README: Windows-only declared, stale test count fixed (was 16), guard documented
